@@ -250,6 +250,36 @@ A1 / A1 mini / P1 系列没有腔体温度传感器，固件会固定上报占�
 
 ---
 
+## 🔌 给其它程序读状态（本地状态桥）
+
+监控可以把「当前打印进度」共享给同一台电脑上的其它程序，例如岛仔（Daozai）的「打印进度」插件。
+默认开启，只监听回环地址、只有读取接口，不额外联网。
+
+```powershell
+# 实际端口见 %APPDATA%\BambuMonitor\rt\bridge.json（默认 39778）
+curl http://127.0.0.1:39778/status
+```
+
+```json
+{
+  "api": 1, "source": "bambumon",
+  "updated": 1763300000.0, "age": 1.2,
+  "printer": { "name": "A1 mini", "model": "A1 mini" },
+  "status": { "online": true, "gcode_state": "RUNNING", "state_text": "打印中",
+              "stage_text": "打印中", "percent": 37, "remaining": 42,
+              "layer": 118, "total_layer": 320, "file": "benchy.3mf",
+              "nozzle": 214.5, "nozzle_target": 215, "bed": 59.8, "bed_target": 60,
+              "hms": [], "ams_text": "空闲" }
+}
+```
+
+- `status` 就是界面用的那份状态字段，原样透传；`age` 是服务端算好的「快照距今秒数」，客户端不用对表。
+- 另有 `GET /health` 用于探测。
+- 端口被占用时会自动往后试最多 8 个，实际端口写在 `rt\bridge.json`。
+- 关掉：`config.json` 里 `app.bridge` 改为 `false`（或改 `app.bridge_port`）。
+
+---
+
 ## 🧑‍💻 从源码运行
 
 需要 Windows 10/11 + Python 3.10+。

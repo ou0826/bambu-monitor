@@ -20,6 +20,10 @@ DEFAULT_CONFIG = {
         "homepage_url": "https://github.com/ou0826/bambu-monitor",
         # 界面语言：zh / en
         "language": "zh",
+        # 只读本地状态桥：把实时进度以 HTTP+JSON 暴露在 127.0.0.1，供岛仔等
+        # 外部程序读取。只监听回环地址、只有 GET；关掉不影响本程序任何功能。
+        "bridge": True,
+        "bridge_port": 39778,
     },
     "printer": {
         "host": "",

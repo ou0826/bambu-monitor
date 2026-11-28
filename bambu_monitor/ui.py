@@ -18,6 +18,7 @@ from tkinter import messagebox, ttk
 
 from . import __version__, autostart, cloud as cloud_mod, discovery, models
 from . import i18n
+from .bridge import DEFAULT_PORT as BRIDGE_PORT, StatusBridge
 from .i18n import t, tf
 from .config import APP_TITLE, Config
 from .mqtt_client import PrinterClient, probe
@@ -843,6 +844,10 @@ class App:
         self.cfg = cfg
         self.notifier = notifier
         self.watcher = Watcher()
+        # 只读状态桥：把实时进度暴露给外部程序（岛仔的「打印进度」插件读它）。
+        # 只监听 127.0.0.1、只有 GET，默认开启；关掉不影响本程序任何功能。
+        self._bridge_on = bool(cfg.get("app", "bridge", True))
+        self.bridge = StatusBridge(int(cfg.get("app", "bridge_port", BRIDGE_PORT) or BRIDGE_PORT))
         self.client: PrinterClient | None = None
         self.q: queue.Queue = queue.Queue()
         self.events: list[Event] = []
@@ -899,6 +904,9 @@ class App:
 
         # 跟随 Bambu Studio：它开着就自动出现在前台
         self.root.after(900, self._poll_bambu)
+
+        if self._bridge_on:
+            self.bridge.start()
 
 
     # ---------------- 系统托盘 ----------------
@@ -1554,6 +1562,8 @@ class App:
     def _paint(self) -> None:
         s = self.watcher.summary()
         self._last_summary = s
+        if self._bridge_on:
+            self.bridge.publish(s, self.printer_name(), self.model_text(), self._connected)
         gs = s["gcode_state"]
         color = {"RUNNING": ACCENT, "PAUSE": WARN, "FAILED": DANGER, "FINISH": BLUE}.get(gs, MUTED)
         self._set_badge(s["state_text"], color)
@@ -1899,6 +1909,12 @@ class App:
         for delay, ev in steps:
             self.root.after(int(delay * 1000), lambda e=ev: self._handle_event(e))
 
+    def printer_name(self) -> str:
+        """打印机显示名：手动设置 > 云端昵称 > 空。"""
+        return str(self.cfg.printer.get("name")
+                   or self.cfg.cloud.get("name")
+                   or "").strip()
+
     def _on_close(self, force: bool = False) -> None:
         # 有托盘时：点 X 收进托盘
         if not force and self._tray is not None and not self.cfg.behavior.get("exit_on_close", False):
@@ -1924,6 +1940,8 @@ class App:
         except Exception:
             pass
         self.disconnect()
+        if self._bridge_on:
+            self.bridge.stop()
         if self._tray is not None:
             try:
                 self._tray.stop()
